@@ -206,6 +206,8 @@ class CombatPreset:
     hold_attack_every_n_attacks: int = 0
     hold_attack_lockout_sec: float = 0.35
     hold_attack_on_switch: bool = False
+    ex_hold_sec: float = 0.025
+    switch_after_ex: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)

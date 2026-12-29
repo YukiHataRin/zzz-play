@@ -246,12 +246,23 @@ class CombatEngine:
                     self._pace_sleep(now)
                     continue
 
-                # 優先級 7：強化特殊技（E）
+                # 優先級 7：強化特殊技（E，支援長按進特殊狀態後立即合軸切人）
                 if now - last_ex_time >= self.preset.ex_special_interval_sec:
-                    self.input_backend.press_key("e")
+                    self.input_backend.press_key("e", duration_sec=self.preset.ex_hold_sec)
                     ex_specials += 1
-                    last_ex_time = now
-                    lockout_until = now + self.preset.ex_lockout_sec
+                    ex_done_at = self.clock()
+                    last_ex_time = ex_done_at
+                    if self.preset.switch_after_ex:
+                        self.input_backend.release_all()
+                        self.input_backend.press_key(self.preset.switch_key)
+                        switches += 1
+                        basic_since_hold = 0
+                        if self.preset.hold_attack_on_switch:
+                            pending_hold_attacks = max(pending_hold_attacks, 1)
+                        last_switch_time = self.clock()
+                        lockout_until = last_switch_time + max(0.25, self.preset.ex_lockout_sec)
+                    else:
+                        lockout_until = ex_done_at + self.preset.ex_lockout_sec
                     self._pace_sleep(now)
                     continue
 
