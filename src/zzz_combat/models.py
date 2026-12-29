@@ -201,6 +201,10 @@ class CombatPreset:
     ex_lockout_sec: float = 0.3
     flash_cooldown_sec: float = 0.25
     end_debounce_frames: int = 3
+    opening_hold_attacks: int = 0
+    hold_attack_sec: float = 0.85
+    hold_attack_every_n_attacks: int = 0
+    hold_attack_lockout_sec: float = 0.35
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)

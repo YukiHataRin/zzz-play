@@ -267,7 +267,7 @@ def test_engine_ultimate_lockout_and_keyboard_interrupt() -> None:
 
 def test_presets_builtin_yaml_json_and_validation(tmp_path: Path) -> None:
     names = {p.name for p in list_presets()}
-    assert names == {"universal", "attack-onfield", "anomaly-onfield", "stun-onfield"}
+    assert names == {"universal", "attack-onfield", "anomaly-onfield", "stun-onfield", "remielle-m6"}
 
     yaml_file = tmp_path / "custom.yml"
     yaml_file.write_text(

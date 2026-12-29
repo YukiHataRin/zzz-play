@@ -145,6 +145,8 @@ class CombatEngine:
 
         end_candidate: CombatSignal = CombatSignal.NONE
         end_streak = 0
+        opening_holds_remaining = max(0, self.preset.opening_hold_attacks)
+        basic_since_hold = 0
 
         self.input_backend.focus_window()
 
@@ -224,6 +226,15 @@ class CombatEngine:
                     self._pace_sleep(now)
                     continue
 
+                # 優先級 5.5：開場長按重擊爆發（例如六命蕾米埃爾進場雙重擊）
+                if opening_holds_remaining > 0:
+                    self.input_backend.click_mouse("left", duration_sec=self.preset.hold_attack_sec)
+                    opening_holds_remaining -= 1
+                    attacks += 1
+                    lockout_until = now + self.preset.hold_attack_lockout_sec
+                    self._pace_sleep(now)
+                    continue
+
                 # 優先級 6：終結技（Q）
                 if now - last_ult_time >= self.preset.ultimate_interval_sec:
                     self.input_backend.press_key("q")
@@ -255,10 +266,20 @@ class CombatEngine:
                     self._pace_sleep(now)
                     continue
 
-                # 優先級 9：普攻連段（滑鼠左鍵）
-                for _ in range(max(1, self.preset.basic_combo_hits)):
-                    self.input_backend.click_mouse("left")
+                # 優先級 9：普攻連段與週期長按重擊（滑鼠左鍵）
+                if (
+                    self.preset.hold_attack_every_n_attacks > 0
+                    and basic_since_hold >= self.preset.hold_attack_every_n_attacks
+                ):
+                    self.input_backend.click_mouse("left", duration_sec=self.preset.hold_attack_sec)
+                    basic_since_hold = 0
                     attacks += 1
+                    lockout_until = now + self.preset.hold_attack_lockout_sec
+                else:
+                    for _ in range(max(1, self.preset.basic_combo_hits)):
+                        self.input_backend.click_mouse("left")
+                        attacks += 1
+                        basic_since_hold += 1
 
                 self._pace_sleep(now)
         except KeyboardInterrupt:

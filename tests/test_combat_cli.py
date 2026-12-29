@@ -31,7 +31,7 @@ def test_cli_list_presets_json(capsys) -> None:
     assert rc == 0
     payload = json.loads(capsys.readouterr().out)
     names = [p["name"] for p in payload["presets"]]
-    assert set(names) == {"universal", "attack-onfield", "anomaly-onfield", "stun-onfield"}
+    assert set(names) == {"universal", "attack-onfield", "anomaly-onfield", "stun-onfield", "remielle-m6"}
 
 
 def test_cli_dry_run_json(capsys) -> None:

@@ -301,11 +301,15 @@ def _score_flash_color(mask: np.ndarray, config: FlashConfig) -> tuple[int, int,
 def detect_flash(frame: Frame, config: FlashConfig | None = None) -> FlashDetection:
     """偵測畫面中的黃光（招架）或紅光（閃避）十字閃光。"""
     cfg = config or FlashConfig()
-    hsv = rgb_to_hsv_ocv(frame.data).copy()
+    # 高解析度（如 1440p／4K）先等比降採樣以維持 15–20 Hz 即時偵測效能
+    stride = max(1, frame.width // 640) if frame.width > 960 else 1
+    sampled = frame.data[::stride, ::stride] if stride > 1 else frame.data
+    sh, sw = sampled.shape[:2]
+    hsv = rgb_to_hsv_ocv(sampled).copy()
 
     # 遮蔽 HUD 角落與 Boss 血條，避免介面亮色干擾
     for roi in cfg.mask_rois:
-        x1, y1, x2, y2 = roi.to_pixel_box(frame.width, frame.height)
+        x1, y1, x2, y2 = roi.to_pixel_box(sw, sh)
         hsv[y1:y2, x1:x2] = 0
 
     h = hsv[..., 0]
@@ -351,12 +355,12 @@ def detect_flash(frame: Frame, config: FlashConfig | None = None) -> FlashDetect
 
     return FlashDetection(
         signal=signal,
-        yellow_pixels=y_px,
-        red_pixels=r_px,
-        yellow_max_h_run=y_h_run,
-        yellow_max_v_run=y_v_run,
-        red_max_h_run=r_h_run,
-        red_max_v_run=r_v_run,
+        yellow_pixels=y_px * stride * stride,
+        red_pixels=r_px * stride * stride,
+        yellow_max_h_run=y_h_run * stride,
+        yellow_max_v_run=y_v_run * stride,
+        red_max_h_run=r_h_run * stride,
+        red_max_v_run=r_v_run * stride,
         yellow_cross_score=y_score,
         red_cross_score=r_score,
         confidence=conf,
