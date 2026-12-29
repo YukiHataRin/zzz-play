@@ -1,0 +1,18 @@
+# 使用者個人偏好設定（含帳號／資源動用／驅動光碟篩選規則，勿提交）
+zzz-play/user-preferences.md
+
+# 截圖、校準覆疊圖與驅動光碟拼圖輸出
+*.png
+
+# Python 環境（uv）與快取
+.venv/
+__pycache__/
+.pytest_cache/
+*.py[cod]
+
+# 日誌檔
+*.log
+
+# 作業系統暫存檔
+.DS_Store
+Thumbs.db

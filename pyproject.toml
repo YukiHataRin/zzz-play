@@ -1,0 +1,30 @@
+[project]
+name = "zzz-combat"
+version = "0.1.0"
+description = "絕區零（Zenless Zone Zero）輕量級純視覺自動戰鬥套件（無 ML 模型、無記憶體讀寫）"
+requires-python = ">=3.10"
+dependencies = [
+    "mss>=10.2.0 ; sys_platform == 'win32'",
+    "numpy>=2.2.6",
+    "pillow>=12.3.0",
+    "pyyaml>=6.0.5",
+]
+
+[project.scripts]
+zzz-combat = "zzz_combat.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/zzz_combat"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
