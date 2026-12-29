@@ -40,7 +40,7 @@ $ErrorActionPreference = "Stop"
 # 16:9 標準化座標（rx, ry 介於 0.0 .. 1.0），基準解析度 1920x1080（來源：docs/reference-research.md）
 $Actions = [ordered]@{
     # --- common: 登入、大世界、選單與通用操作 ---
-    "enter-game"           = @(0.4995, 0.8694) # VERBATIM enter_game.yml 點擊進入遊戲
+    "enter-game"           = @(0.5000, 0.5000) # CALIBRATED 1920x1080 實機驗證點擊畫面中央進入遊戲
     "intl-login"           = @(0.4943, 0.8278) # VERBATIM enter_game.yml 國際服-點擊登入
     "confirm-update"       = @(0.5052, 0.6065) # VERBATIM enter_game.yml 遊戲資料更新-確定
     "retry"                = @(0.5000, 0.5824) # VERBATIM enter_game.yml 重試

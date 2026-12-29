@@ -491,6 +491,21 @@ def detect_battle_end(
             and m["contrast_delta"] >= 50.0
         )
 
+    def _looks_like_dark_text_pill(m: dict[str, float]) -> bool:
+        return (
+            m["border_mean_v"] <= 35.0
+            and 0.03 <= m["light_neutral_ratio"] <= 0.30
+            and m["bright_ratio"] <= 0.35
+            and m["std_v"] >= 35.0
+            and m["contrast_delta"] >= 8.0
+            and (m["light_neutral_ratio"] / max(m["bright_ratio"], 1e-6)) >= 0.75
+        )
+
+    top_h = max(1, int(round(frame.height * 0.06)))
+    top_x1 = int(round(frame.width * 0.1))
+    top_x2 = int(round(frame.width * 0.9))
+    top_bar_mean_v = float(np.mean(np.max(frame.data[:top_h, top_x1:top_x2], axis=-1)))
+
     # 失敗畫面：中央背景偏暗，且左下「撤退」按鈕與右下「退出」按鈕同時呈現高對比亮塊
     defeat_hit = (
         center_mean_v <= 120.0
@@ -514,25 +529,32 @@ def detect_battle_end(
             },
         )
 
-    # 勝利畫面：右下「完成」與「再來一次」同時呈現高對比按鈕（或單獨高飽和白亮「完成」鈕）
+    # 勝利畫面：右下「完成」與「再來一次」同時呈現高對比按鈕（亮色按鈕或實機深底白字膠囊鈕）
     victory_dual = _looks_like_lit_button(done_m) and _looks_like_lit_button(retry_m)
+    victory_dark_pills = (
+        top_bar_mean_v <= 20.0
+        and _looks_like_dark_text_pill(done_m)
+        and _looks_like_dark_text_pill(retry_m)
+    )
     victory_single = (
         _looks_like_lit_button(done_m)
         and done_m["light_neutral_ratio"] >= 0.55
         and done_m["contrast_delta"] >= 80.0
         and not _looks_like_lit_button(retreat_m)
     )
-    if victory_dual or victory_single:
-        base = 0.7 if victory_dual else 0.55
-        conf = min(0.9, base + 0.2 * done_m["bright_ratio"])
+    if victory_dual or victory_dark_pills or victory_single:
+        base = 0.8 if victory_dark_pills else (0.7 if victory_dual else 0.55)
+        conf = min(0.95, base + 0.2 * done_m["bright_ratio"])
         return BattleEndDetection(
             signal=CombatSignal.VICTORY,
             source="heuristic",
             confidence=conf,
             details={
+                "top_bar_mean_v": round(top_bar_mean_v, 2),
                 "done": done_m,
                 "retry": retry_m,
-                "dual_button_match": victory_dual,
+                "dual_button_match": victory_dual or victory_dark_pills,
+                "dark_pill_match": victory_dark_pills,
                 "note": "啟發式按鈕亮度判定；Windows 實機建議接入 OCR／模板 callback",
             },
         )
