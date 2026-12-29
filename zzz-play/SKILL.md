@@ -137,10 +137,14 @@ description: 用 Computer Use（computer-control-mcp + Windows-MCP + 比例座�
 
 ### 步驟 4：雙層即時戰鬥策略
 
+- **戰前必做 — 針對使用者隊伍確認手法**：
+  - 開打前先確認 `user-preferences.md` 是否已記錄使用者主力刷本隊伍與角色命座的專屬手法。
+  - 若尚未記錄（或使用者換了新隊伍），**先上網查詢該角色／隊伍的最佳輸出軸，或直接詢問使用者操作手法**（例如：開場是否需要長按普攻／變身、每幾段普攻接重擊、連攜優先切左或切右），再選擇最貼合的內建 preset，或為該隊伍建立專屬自訂 YAML/JSON preset 並記錄至 `user-preferences.md`。
+
 進場確認開始戰鬥後，採雙層設計：
 
 - **第一層（優先）：純視覺即時戰鬥引擎 `uv run zzz-combat`**
-  - 依 `user-preferences.md` 選擇預設檔：`universal`、`attack-onfield`、`anomaly-onfield`、`stun-onfield`，或傳入自訂 `.yml`/`.yaml`/`.json` 路徑。
+  - 依 `user-preferences.md` 選擇預設檔：`universal`、`attack-onfield`、`anomaly-onfield`、`stun-onfield`、`remielle-m6`，或傳入自訂 `.yml`/`.yaml`/`.json` 路徑。
   ```powershell
   uv run zzz-combat run --preset universal --max-seconds 90 --tick-hz 20 --failsafe-px 10 --json
   ```
