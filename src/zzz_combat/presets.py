@@ -105,7 +105,7 @@ BUILTIN_PRESETS: dict[str, CombatPreset] = {
     ),
     "remielle-m6": CombatPreset(
         name="remielle-m6",
-        description="雙六命速切（蕾米埃爾＋葉瞬光：開場雙重擊＋高頻切人合軸＋普攻3段接長按重擊＋高頻招架閃避）",
+        description="雙六命速切（1號位蕾米埃爾＋2號位葉瞬光：開場雙重擊＋切人進場必先長按重擊＋普攻3段接重擊）",
         chain_preference="right",
         yellow_action="parry",
         red_action="dodge_left",
@@ -115,7 +115,7 @@ BUILTIN_PRESETS: dict[str, CombatPreset] = {
         basic_combo_hits=1,
         ex_special_interval_sec=1.5,
         ultimate_interval_sec=10.0,
-        switch_interval_sec=4.0,
+        switch_interval_sec=5.5,
         lock_on_interval_sec=5.0,
         parry_lockout_sec=0.5,
         dodge_lockout_sec=0.4,
@@ -125,9 +125,10 @@ BUILTIN_PRESETS: dict[str, CombatPreset] = {
         flash_cooldown_sec=0.65,
         end_debounce_frames=3,
         opening_hold_attacks=2,
-        hold_attack_sec=0.9,
+        hold_attack_sec=1.0,
         hold_attack_every_n_attacks=3,
-        hold_attack_lockout_sec=0.35,
+        hold_attack_lockout_sec=0.45,
+        hold_attack_on_switch=True,
     ),
 }
 

@@ -145,7 +145,7 @@ class CombatEngine:
 
         end_candidate: CombatSignal = CombatSignal.NONE
         end_streak = 0
-        opening_holds_remaining = max(0, self.preset.opening_hold_attacks)
+        pending_hold_attacks = max(0, self.preset.opening_hold_attacks)
         basic_since_hold = 0
 
         self.input_backend.focus_window()
@@ -226,12 +226,14 @@ class CombatEngine:
                     self._pace_sleep(now)
                     continue
 
-                # 優先級 5.5：開場長按重擊爆發（例如六命蕾米埃爾進場雙重擊）
-                if opening_holds_remaining > 0:
+                # 優先級 5.5：排隊中的長按重擊（開場雙重擊／切人進場必先長按重擊或變身）
+                if pending_hold_attacks > 0:
+                    self.input_backend.release_all()
                     self.input_backend.click_mouse("left", duration_sec=self.preset.hold_attack_sec)
-                    opening_holds_remaining -= 1
+                    pending_hold_attacks -= 1
+                    basic_since_hold = 0
                     attacks += 1
-                    lockout_until = now + self.preset.hold_attack_lockout_sec
+                    lockout_until = self.clock() + self.preset.hold_attack_lockout_sec
                     self._pace_sleep(now)
                     continue
 
@@ -262,7 +264,11 @@ class CombatEngine:
                     self.input_backend.release_all()
                     self.input_backend.press_key(self.preset.switch_key)
                     switches += 1
-                    last_switch_time = now
+                    basic_since_hold = 0
+                    if self.preset.hold_attack_on_switch:
+                        pending_hold_attacks = max(pending_hold_attacks, 1)
+                    last_switch_time = self.clock()
+                    lockout_until = last_switch_time + 0.25
                     self._pace_sleep(now)
                     continue
 
