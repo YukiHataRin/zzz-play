@@ -161,7 +161,17 @@ def _validate_and_build(data: dict[str, Any], fallback_name: str) -> CombatPrese
     }
     for key, val in data.items():
         if key not in ("name", "description"):
-            merged[key] = val
+            if key == "slot_rotations":
+                if not isinstance(val, (list, tuple)):
+                    raise ValueError("slot_rotations 必須為二維步驟清單（list[list[str]]）")
+                parsed_slots: list[tuple[str, ...]] = []
+                for slot_steps in val:
+                    if not isinstance(slot_steps, (list, tuple)) or not slot_steps:
+                        raise ValueError("slot_rotations 內每個角色的步驟清單不可為空")
+                    parsed_slots.append(tuple(str(step).strip().lower() for step in slot_steps))
+                merged[key] = tuple(parsed_slots)
+            else:
+                merged[key] = val
 
     preset = CombatPreset(**merged)
     if preset.chain_preference not in ("left", "right", "skip"):

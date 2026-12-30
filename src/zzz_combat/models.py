@@ -77,6 +77,7 @@ class CombatSignal(str, Enum):
     NONE = "none"
     RED_FLASH = "red_flash"
     YELLOW_FLASH = "yellow_flash"
+    YELLOW_X_FLASH = "yellow_x_flash"
     CHAIN_ATTACK = "chain_attack"
     VICTORY = "victory"
     DEFEAT = "defeat"
@@ -208,6 +209,7 @@ class CombatPreset:
     hold_attack_on_switch: bool = False
     ex_hold_sec: float = 0.025
     switch_after_ex: bool = False
+    slot_rotations: tuple[tuple[str, ...], ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)

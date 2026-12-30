@@ -71,6 +71,14 @@ class InputBackend(Protocol):
         """點擊滑鼠按鍵（``left`` / ``right`` / ``middle``）。"""
         ...
 
+    def mouse_down(self, button: str = "left") -> None:
+        """按下滑鼠按鍵（不自動放開）。"""
+        ...
+
+    def mouse_up(self, button: str = "left") -> None:
+        """放開滑鼠按鍵。"""
+        ...
+
     def release_all(self) -> None:
         """釋放所有目前長按中的按鍵（切人前必呼叫以避免按鍵衝突）。"""
         ...
@@ -115,6 +123,7 @@ class MockBackend:
         self._default_size = default_size
         self._time_fn = time_fn
         self.held_keys: set[str] = set()
+        self.held_mouse_buttons: set[str] = set()
         self.actions: list[RecordedAction] = []
         self._blank = np.zeros((default_size[1], default_size[0], 3), dtype=np.uint8)
 
@@ -143,8 +152,19 @@ class MockBackend:
         norm = button.lower()
         self.actions.append(RecordedAction(self._time_fn(), "click_mouse", norm, duration_sec))
 
+    def mouse_down(self, button: str = "left") -> None:
+        norm = button.lower()
+        self.held_mouse_buttons.add(norm)
+        self.actions.append(RecordedAction(self._time_fn(), "mouse_down", norm))
+
+    def mouse_up(self, button: str = "left") -> None:
+        norm = button.lower()
+        self.held_mouse_buttons.discard(norm)
+        self.actions.append(RecordedAction(self._time_fn(), "mouse_up", norm))
+
     def release_all(self) -> None:
         self.held_keys.clear()
+        self.held_mouse_buttons.clear()
         self.actions.append(RecordedAction(self._time_fn(), "release_all", "all"))
 
     def get_cursor_pos(self) -> tuple[int, int]:
@@ -189,6 +209,7 @@ class WindowsBackend:
         self._title_candidates = tuple(title_candidates)
         self._process_name = process_name.lower()
         self._held_keys: set[str] = set()
+        self._held_mouse_buttons: set[str] = set()
         self._hwnd: int | None = None
         self._mss = None
 
@@ -361,7 +382,7 @@ class WindowsBackend:
         time.sleep(max(0.0, duration_sec))
         self.key_up(key)
 
-    def click_mouse(self, button: str = "left", duration_sec: float = 0.025) -> None:
+    def _mouse_flags(self, button: str) -> tuple[int, int]:
         norm = button.lower()
         flag_map = {
             "left": (0x0002, 0x0004),    # LEFTDOWN, LEFTUP
@@ -370,10 +391,24 @@ class WindowsBackend:
         }
         if norm not in flag_map:
             raise ValueError(f"不支援的滑鼠按鍵：{button}")
-        down_flag, up_flag = flag_map[norm]
+        return flag_map[norm]
+
+    def mouse_down(self, button: str = "left") -> None:
+        norm = button.lower()
+        down_flag, _ = self._mouse_flags(norm)
         self._send_mouse_flag(down_flag)
-        time.sleep(max(0.0, duration_sec))
+        self._held_mouse_buttons.add(norm)
+
+    def mouse_up(self, button: str = "left") -> None:
+        norm = button.lower()
+        _, up_flag = self._mouse_flags(norm)
         self._send_mouse_flag(up_flag)
+        self._held_mouse_buttons.discard(norm)
+
+    def click_mouse(self, button: str = "left", duration_sec: float = 0.025) -> None:
+        self.mouse_down(button)
+        time.sleep(max(0.0, duration_sec))
+        self.mouse_up(button)
 
     def release_all(self) -> None:
         for key in list(self._held_keys):
@@ -381,6 +416,12 @@ class WindowsBackend:
                 self._send_key_event(SCAN_CODES[key], key_up=True)
             finally:
                 self._held_keys.discard(key)
+        for btn in list(self._held_mouse_buttons):
+            try:
+                _, up_flag = self._mouse_flags(btn)
+                self._send_mouse_flag(up_flag)
+            finally:
+                self._held_mouse_buttons.discard(btn)
 
     def get_cursor_pos(self) -> tuple[int, int]:
         pt = self._wintypes.POINT(0, 0)
@@ -405,6 +446,28 @@ class WindowsBackend:
             return Frame(data=rgb, timestamp=time.monotonic())
         except ImportError:
             return self._capture_gdi(left, top, width, height)
+
+    def capture_half(self) -> Frame:
+        """Fast 2x-downsampled capture (e.g. 2560x1440 -> 1280x720) saving ~11ms/frame on RGB copy."""
+        left, top, width, height = self.get_client_rect_screen()
+        if width <= 0 or height <= 0:
+            raise RuntimeError(f"遊戲視窗客戶區尺寸異常：{width}x{height}（可能已最小化）")
+
+        try:
+            if self._mss is None:
+                import mss
+
+                self._mss = mss.mss()
+            monitor = {"left": left, "top": top, "width": width, "height": height}
+            raw = self._mss.grab(monitor)
+            bgra = np.asarray(raw, dtype=np.uint8)
+            step = 2 if width >= 1920 else 1
+            rgb = bgra[::step, ::step, 2::-1].copy()
+            return Frame(data=rgb, timestamp=time.monotonic())
+        except ImportError:
+            full = self._capture_gdi(left, top, width, height)
+            step = 2 if full.width >= 1920 else 1
+            return Frame(data=full.data[::step, ::step].copy(), timestamp=full.timestamp)
 
     def _capture_gdi(self, left: int, top: int, width: int, height: int) -> Frame:
         ctypes = self._ctypes

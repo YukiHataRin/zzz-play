@@ -315,3 +315,72 @@ def test_scan_codes_and_windows_backend_mac_guard() -> None:
     if sys.platform != "win32":
         with pytest.raises(RuntimeError, match="Windows"):
             WindowsBackend()
+
+
+def test_engine_hold_attack_interrupted_by_red_flash() -> None:
+    clock = FakeClock()
+    # 第 0 幀空白（開始長按左鍵），第 1 幀紅光（在長按期間應立即中斷並閃避！）
+    backend = MockBackend(frames=[_blank(), _red_flash(), _blank(), _blank()], time_fn=clock.now)
+    preset = CombatPreset(
+        name="interrupt-test",
+        description="interrupt",
+        opening_hold_attacks=1,
+        hold_attack_sec=1.0,
+        ex_special_interval_sec=99.0,
+        ultimate_interval_sec=99.0,
+        switch_interval_sec=99.0,
+        lock_on_interval_sec=99.0,
+    )
+    engine = CombatEngine(
+        backend,
+        backend,
+        preset,
+        tick_hz=20.0,
+        max_seconds=0.3,
+        clock=clock.now,
+        sleep=clock.sleep,
+    )
+    result = engine.run()
+    assert result.dodges >= 1
+    assert any(a.kind == "mouse_down" and a.target == "left" for a in backend.actions)
+    assert any(a.kind == "press_key" and a.target == "shift" for a in backend.actions)
+    assert backend.held_mouse_buttons == set()
+
+
+def test_engine_slot_rotations_cycles_per_character(tmp_path: Path) -> None:
+    clock = FakeClock()
+    backend = MockBackend(time_fn=clock.now)
+    yaml_file = tmp_path / "slots.yaml"
+    yaml_file.write_text(
+        yaml.safe_dump(
+            {
+                "name": "slots-test",
+                "description": "per-slot test",
+                "ex_lockout_sec": 0.0,
+                "hold_attack_lockout_sec": 0.0,
+                "ultimate_interval_sec": 99.0,
+                "lock_on_interval_sec": 99.0,
+                "slot_rotations": [
+                    ["ex:0.05", "switch"],
+                    ["basic:2", "switch"],
+                ],
+            },
+            allow_unicode=True,
+        ),
+        encoding="utf-8",
+    )
+    preset = load_preset(yaml_file)
+    assert len(preset.slot_rotations) == 2
+    engine = CombatEngine(
+        backend,
+        backend,
+        preset,
+        tick_hz=20.0,
+        max_seconds=0.8,
+        clock=clock.now,
+        sleep=clock.sleep,
+    )
+    result = engine.run()
+    assert result.ex_specials >= 1
+    assert result.switches >= 2
+    assert result.attacks >= 2

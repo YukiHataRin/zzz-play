@@ -609,3 +609,323 @@ def analyze_frame(
         "chain_attack": chain.to_dict(),
         "battle_end": end.to_dict(),
     }
+
+
+# ---------------------------------------------------------------------------
+# Girtablullu / Deadly Assault Specialist Fast-Path Vision (<2 ms on 1440p)
+# ---------------------------------------------------------------------------
+
+GIRTABLULLU_FLASH_MASKS: tuple[RegionOfInterest, ...] = (
+    # Top squad bars + Boss HP / Yellow Daze bar
+    RegionOfInterest(0.0, 0.0, 1.0, 0.135),
+    # Top-left Decibels ("極 3000PTS") banner
+    RegionOfInterest(0.0, 0.135, 0.25, 0.235),
+    # Top-right timer + Deadly Assault score panel
+    RegionOfInterest(0.69, 0.135, 1.0, 0.260),
+    # Center-top yellow tutorial / mechanic banner
+    RegionOfInterest(0.30, 0.190, 0.72, 0.230),
+    # Bottom-right Q / E / Space / Attack / Dodge buttons
+    RegionOfInterest(0.72, 0.710, 1.0, 1.0),
+)
+
+
+def _check_plus_cross_fast(
+    mask: np.ndarray,
+    v_plane: np.ndarray,
+    min_h_ratio: float = 0.26,
+    min_v_ratio: float = 0.23,
+    max_band_density: float = 0.36,
+    core_v_min: int = 242,
+) -> tuple[int, int, float]:
+    """Verify a true 2D '+' cross (both horizontal and vertical streaks intersecting at a bright core)."""
+    sh, sw = mask.shape
+    if sh < 10 or sw < 10:
+        return 0, 0, 0.0
+
+    # 3-row / 3-col sliding OR captures 1-2px thin beams and slight subpixel shift cleanly
+    row_band = mask[:-2, :] | mask[1:-1, :] | mask[2:, :]
+    col_band = mask[:, :-2] | mask[:, 1:-1] | mask[:, 2:]
+    row_counts = np.sum(row_band, axis=1)
+    col_counts = np.sum(col_band, axis=0)
+
+    best_r_idx = int(np.argmax(row_counts))
+    best_c_idx = int(np.argmax(col_counts))
+    h_run = int(row_counts[best_r_idx])
+    v_run = int(col_counts[best_c_idx])
+
+    cy = best_r_idx + 1
+    cx = best_c_idx + 1
+
+    min_h = max(12, int(round(sw * min_h_ratio)))
+    min_v = max(10, int(round(sh * min_v_ratio)))
+    if h_run < min_h or v_run < min_v:
+        return 0, 0, 0.0
+
+    # Reject bottom-edge floor VFX rings (real boss flashes intersect above bottom 20%)
+    if cy < int(0.13 * sh) or cy > int(0.82 * sh):
+        return 0, 0, 0.0
+
+    # Bright white-hot core near intersection (cy±5, cx±5)
+    y1, y2 = max(0, cy - 5), min(sh, cy + 6)
+    x1, x2 = max(0, cx - 5), min(sw, cx + 6)
+    if int(np.max(v_plane[y1:y2, x1:x2])) < core_v_min:
+        return 0, 0, 0.0
+
+    # Thinness check around the winning row and column to reject blobs/reactors
+    hy1, hy2 = max(0, cy - 14), min(sh, cy + 15)
+    vx1, vx2 = max(0, cx - 10), min(sw, cx + 11)
+    h_density = float(mask[hy1:hy2, :].mean())
+    v_density = float(mask[:, vx1:vx2].mean())
+    if h_density > max_band_density or v_density > max_band_density:
+        return 0, 0, 0.0
+
+    score = min(1.0, 0.5 * (h_run / max(1, min_h)) + 0.5 * (v_run / max(1, min_v)))
+    return h_run, v_run, score
+
+
+def _check_x_cross_fast(
+    mask: np.ndarray,
+    v_plane: np.ndarray,
+    slopes: tuple[float, ...] = (0.68, 0.74),
+    min_arm_ratio: float = 0.28,
+    min_span_ratio: float = 0.35,
+    max_center_density: float = 0.26,
+    core_v_min: int = 242,
+) -> tuple[int, float]:
+    """Detect Girtablullu's diagonal 'X' golden flash (measured ±35° / k≈0.68..0.74 on 16:9)."""
+    sh, sw = mask.shape
+    ys, xs = np.nonzero(mask)
+    min_arm = max(16, int(round(sw * min_arm_ratio)))
+    if xs.size < min_arm * 2:
+        return 0, 0.0
+
+    ys_f = ys.astype(np.float32)
+    xs_f = xs.astype(np.float32)
+    best_arm = 0
+    best_score = 0.0
+
+    for k in slopes:
+        d1 = np.rint(ys_f - k * xs_f).astype(np.int32)
+        d2 = np.rint(ys_f + k * xs_f).astype(np.int32)
+        off1 = int(d1.min())
+        off2 = int(d2.min())
+        c1 = np.bincount(d1 - off1)
+        c2 = np.bincount(d2 - off2)
+        if c1.size < 3 or c2.size < 3:
+            continue
+
+        # Smooth 3 adjacent bins to capture 2-3px wide diagonal arms
+        s1 = c1[:-2] + c1[1:-1] + c1[2:]
+        s2 = c2[:-2] + c2[1:-1] + c2[2:]
+        idx1 = int(np.argmax(s1))
+        idx2 = int(np.argmax(s2))
+        peak1 = int(s1[idx1])
+        peak2 = int(s2[idx2])
+        if peak1 < min_arm or peak2 < min_arm:
+            continue
+
+        val1 = float(idx1 + 1 + off1)
+        val2 = float(idx2 + 1 + off2)
+
+        # Verify both diagonal arms actually span wide horizontal distance (rejects compact VFX clusters)
+        arm1_xs = xs[np.abs(d1 - int(val1)) <= 1]
+        arm2_xs = xs[np.abs(d2 - int(val2)) <= 1]
+        if arm1_xs.size < 10 or arm2_xs.size < 10:
+            continue
+        span1 = float(arm1_xs.max() - arm1_xs.min()) / max(1, sw)
+        span2 = float(arm2_xs.max() - arm2_xs.min()) / max(1, sw)
+        if span1 < min_span_ratio or span2 < min_span_ratio:
+            continue
+
+        # Solve intersection of y - k*x = val1 and y + k*x = val2
+        cy = int(round(0.5 * (val1 + val2)))
+        cx = int(round((val2 - val1) / (2.0 * k)))
+        if not (int(0.12 * sh) <= cy <= int(0.84 * sh) and int(0.08 * sw) <= cx <= int(0.92 * sw)):
+            continue
+
+        # Verify bright core at intersection (cy±6, cx±6)
+        y1, y2 = max(0, cy - 6), min(sh, cy + 7)
+        x1, x2 = max(0, cx - 6), min(sw, cx + 7)
+        if int(np.max(v_plane[y1:y2, x1:x2])) < core_v_min:
+            continue
+
+        # Verify thin X (reject bright golden fireballs/explosions)
+        by1, by2 = max(0, cy - 22), min(sh, cy + 23)
+        bx1, bx2 = max(0, cx - 35), min(sw, cx + 36)
+        if float(mask[by1:by2, bx1:bx2].mean()) > max_center_density:
+            continue
+
+        arm = min(peak1, peak2)
+        score = min(1.0, arm / max(1, min_arm))
+        if score > best_score or arm > best_arm:
+            best_arm = arm
+            best_score = score
+
+    return best_arm, best_score
+
+
+def detect_girtablullu_flash(
+    frame: Frame,
+    mask_rois: tuple[RegionOfInterest, ...] = GIRTABLULLU_FLASH_MASKS,
+    max_fill_ratio: float = 0.042,
+) -> FlashDetection:
+    """Ultra-fast (<2 ms @ 1440p) 2D '+' Cross & 'X' Flash detector for Deadly Assault / Girtablullu.
+
+    Eliminates Boss Yellow Daze bar, Remielle golden explosions, red background reactors,
+    and single-axis slash VFX while catching Yellow '+', Golden 'X' (double-parry), and Red '+' flashes.
+    """
+    stride = max(1, frame.width // 512)
+    sampled = frame.data[::stride, ::stride] if stride > 1 else frame.data
+    sh, sw = sampled.shape[:2]
+    total_px = float(sh * sw)
+
+    valid = np.ones((sh, sw), dtype=bool)
+    for roi in mask_rois:
+        x1, y1, x2, y2 = roi.to_pixel_box(sw, sh)
+        valid[y1:y2, x1:x2] = False
+
+    r = sampled[..., 0]
+    g = sampled[..., 1]
+    b = sampled[..., 2]
+    cmax = np.maximum(np.maximum(r, g), b)
+    cmin = np.minimum(np.minimum(r, g), b)
+    delta = cmax - cmin
+
+    # Pre-filter candidate bright chromatic pixels before computing Hue
+    cand = valid & (cmax >= 185) & (delta >= 45)
+    yellow_mask = np.zeros((sh, sw), dtype=bool)
+    red_mask = np.zeros((sh, sw), dtype=bool)
+
+    cy_idx, cx_idx = np.nonzero(cand)
+    if cy_idx.size > 0:
+        rf = r[cy_idx, cx_idx].astype(np.float32)
+        gf = g[cy_idx, cx_idx].astype(np.float32)
+        bf = b[cy_idx, cx_idx].astype(np.float32)
+        mx = cmax[cy_idx, cx_idx].astype(np.float32)
+        df = delta[cy_idx, cx_idx].astype(np.float32)
+
+        h = np.empty_like(mx)
+        r_m = mx == rf
+        g_m = (~r_m) & (mx == gf)
+        b_m = (~r_m) & (~g_m)
+        h[r_m] = (30.0 * ((gf[r_m] - bf[r_m]) / df[r_m])) % 180.0
+        h[g_m] = 30.0 * ((bf[g_m] - rf[g_m]) / df[g_m]) + 60.0
+        h[b_m] = 30.0 * ((rf[b_m] - gf[b_m]) / df[b_m]) + 120.0
+        s = (df / np.maximum(mx, 1.0)) * 255.0
+
+        # Yellow halo: H in [15, 36], S >= 60, V >= 185
+        ym_sub = (h >= 15.0) & (h <= 36.0) & (s >= 60.0) & (mx >= 185.0)
+        # Red halo: H <= 10 or H >= 168, S >= 75, V >= 195
+        rm_sub = ((h <= 10.0) | (h >= 168.0)) & (s >= 75.0) & (mx >= 195.0)
+
+        if np.any(ym_sub):
+            yellow_mask[cy_idx[ym_sub], cx_idx[ym_sub]] = True
+        if np.any(rm_sub):
+            red_mask[cy_idx[rm_sub], cx_idx[rm_sub]] = True
+
+    y_px = int(np.count_nonzero(yellow_mask))
+    r_px = int(np.count_nonzero(red_mask))
+    y_fill = y_px / max(1.0, total_px)
+    r_fill = r_px / max(1.0, total_px)
+
+    y_h, y_v, y_score = (0, 0, 0.0)
+    x_arm, x_score = (0, 0.0)
+    if 0 < y_px and y_fill <= max_fill_ratio:
+        y_h, y_v, y_score = _check_plus_cross_fast(yellow_mask, cmax)
+        if y_score <= 0.0:
+            x_arm, x_score = _check_x_cross_fast(yellow_mask, cmax)
+
+    r_h, r_v, r_score = (0, 0, 0.0)
+    if 0 < r_px and r_fill <= max_fill_ratio:
+        r_h, r_v, r_score = _check_plus_cross_fast(red_mask, cmax)
+
+    if x_score > 0.0 and x_score >= y_score and x_score >= r_score:
+        signal, conf = CombatSignal.YELLOW_X_FLASH, x_score
+        y_h = max(y_h, x_arm)
+        y_v = max(y_v, x_arm)
+        y_score = x_score
+    elif y_score > 0.0 and (r_score <= 0.0 or y_score >= r_score):
+        signal, conf = CombatSignal.YELLOW_FLASH, y_score
+    elif r_score > 0.0:
+        signal, conf = CombatSignal.RED_FLASH, r_score
+    else:
+        signal, conf = CombatSignal.NONE, 0.0
+
+    return FlashDetection(
+        signal=signal,
+        yellow_pixels=y_px * stride * stride,
+        red_pixels=r_px * stride * stride,
+        yellow_max_h_run=y_h * stride,
+        yellow_max_v_run=y_v * stride,
+        red_max_h_run=r_h * stride,
+        red_max_v_run=r_v * stride,
+        yellow_cross_score=y_score,
+        red_cross_score=r_score,
+        confidence=conf,
+    )
+
+
+def pick_chain_attack_key(frame: Frame) -> str:
+    """Pick Chain Attack key ('q' left / 'e' right) targeting Remielle's pink portrait."""
+    h, w = frame.height, frame.width
+    left = frame.data[int(0.77 * h) : int(0.88 * h), int(0.25 * w) : int(0.31 * w)].astype(np.float32)
+    right = frame.data[int(0.77 * h) : int(0.88 * h), int(0.69 * w) : int(0.75 * w)].astype(np.float32)
+    left_pink = float(left[..., 0].mean() - left[..., 1].mean()) if left.size else 0.0
+    right_pink = float(right[..., 0].mean() - right[..., 1].mean()) if right.size else 0.0
+    if left_pink >= 18.0 and left_pink > right_pink:
+        return "q"
+    if right_pink >= 18.0 and right_pink >= left_pink:
+        return "e"
+    return "e"
+
+
+def detect_girtablullu_chain(frame: Frame) -> ChainDetection:
+    """Frame-1 Chain Attack QTE detector immune to white 'CHAIN ATTACK' text slicing the red bar.
+
+    Calibrated on run_v2.mp4 (#840, #1980, #2040):
+    - Bar ROI (0.320, 0.810, 0.680, 0.838): dark backdrop (V <= 85) >= 0.20 AND red fill >= 0.14
+    - Timer ROI (0.440, 0.845, 0.560, 0.900): crisp white countdown text (min(R,G,B) >= 180) >= 0.22
+    """
+    h, w = frame.height, frame.width
+    bar = frame.data[int(0.810 * h) : int(0.838 * h), int(0.320 * w) : int(0.680 * w)]
+    timer = frame.data[int(0.845 * h) : int(0.900 * h), int(0.440 * w) : int(0.560 * w)]
+    if bar.size == 0 or timer.size == 0:
+        return ChainDetection(
+            detected=False,
+            longest_run_px=0,
+            required_run_px=1,
+            red_pixels=0,
+            black_bar_ratio=0.0,
+            black_bar_max_v=255.0,
+            blocked_by_all_red=False,
+            confidence=0.0,
+        )
+
+    bar_hsv = rgb_to_hsv_ocv(bar)
+    bh, bs, bv = bar_hsv[..., 0], bar_hsv[..., 1], bar_hsv[..., 2]
+    bar_dark_ratio = float((bv <= 85).mean())
+    bar_red_mask = ((bh <= 10) | (bh >= 170)) & (bs >= 140) & (bv >= 180)
+    bar_red_ratio = float(bar_red_mask.mean())
+    timer_white_ratio = float((np.min(timer, axis=-1) >= 180).mean())
+
+    detected = (bar_dark_ratio >= 0.20) and (
+        ((bar_red_ratio >= 0.08) and (bar_dark_ratio >= 0.22) and (timer_white_ratio >= 0.22))
+        or (bar_red_ratio >= 0.24)
+    )
+    red_px = int(np.count_nonzero(bar_red_mask))
+    conf = (
+        min(1.0, (bar_red_ratio / 0.25) * 0.65 + (timer_white_ratio / 0.30) * 0.35)
+        if detected
+        else 0.0
+    )
+    return ChainDetection(
+        detected=detected,
+        longest_run_px=int(round(bar_red_ratio * bar.shape[1])),
+        required_run_px=max(1, int(round(0.14 * bar.shape[1]))),
+        red_pixels=red_px,
+        black_bar_ratio=bar_dark_ratio,
+        black_bar_max_v=float(bv.min()) if bv.size else 255.0,
+        blocked_by_all_red=(bar_red_ratio >= 0.14 and bar_dark_ratio < 0.20),
+        confidence=conf,
+    )
+

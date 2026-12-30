@@ -119,6 +119,61 @@ class CombatEngine:
         else:
             self.input_backend.click_mouse("middle")
 
+    def _hold_interruptible(
+        self,
+        *,
+        kind: str,
+        target: str,
+        duration_sec: float,
+        last_flash_time: float,
+    ) -> tuple[str | None, float]:
+        """長按鍵鼠期間持續偵測紅／黃光與 failsafe，必要時立刻中斷並交給閃避／招架。"""
+        if duration_sec <= 0.12:
+            if kind == "mouse":
+                self.input_backend.click_mouse(target, duration_sec=duration_sec)
+            else:
+                self.input_backend.press_key(target, duration_sec=duration_sec)
+            return None, last_flash_time
+
+        deadline = self.clock() + duration_sec
+        if kind == "mouse":
+            self.input_backend.mouse_down(target)
+        else:
+            self.input_backend.key_down(target)
+        released = False
+
+        try:
+            while True:
+                now = self.clock()
+                if now >= deadline:
+                    return None, last_flash_time
+
+                if self._is_failsafe_triggered():
+                    self.input_backend.release_all()
+                    released = True
+                    return "aborted", last_flash_time
+
+                frame = self.capture_backend.capture()
+                flash_det = detect_flash(frame, config=self.flash_config)
+                now = self.clock()
+                if flash_det.signal in (CombatSignal.YELLOW_FLASH, CombatSignal.RED_FLASH):
+                    if now - last_flash_time >= self.preset.flash_cooldown_sec:
+                        self.input_backend.release_all()
+                        released = True
+                        sig = "yellow" if flash_det.signal == CombatSignal.YELLOW_FLASH else "red"
+                        return sig, now
+
+                remaining = deadline - now
+                if remaining <= 0.0:
+                    return None, last_flash_time
+                self.sleep(min(0.03, remaining))
+        finally:
+            if not released:
+                if kind == "mouse":
+                    self.input_backend.mouse_up(target)
+                else:
+                    self.input_backend.key_up(target)
+
     def run(self) -> CombatResult:
         """執行戰鬥主迴圈並回傳 :class:`CombatResult`。"""
         start = self.clock()
@@ -147,6 +202,22 @@ class CombatEngine:
         end_streak = 0
         pending_hold_attacks = max(0, self.preset.opening_hold_attacks)
         basic_since_hold = 0
+
+        # 分角色連招序列（將 basic:N 展開為原子步驟，確保每一擊之間都能即時響應紅黃光）
+        expanded_slots: list[list[str]] = []
+        for slot_steps in self.preset.slot_rotations:
+            atoms: list[str] = []
+            for raw_step in slot_steps:
+                token = raw_step.strip().lower()
+                if token.startswith("basic:"):
+                    count = max(1, int(token.split(":", 1)[1]))
+                    atoms.extend(["basic"] * count)
+                else:
+                    atoms.append(token)
+            if atoms:
+                expanded_slots.append(atoms)
+        current_slot = 0
+        slot_step_idx = 0
 
         self.input_backend.focus_window()
 
@@ -200,6 +271,9 @@ class CombatEngine:
                             if did_parry:
                                 parries += 1
                                 lockout_until = now + self.preset.parry_lockout_sec
+                                if expanded_slots:
+                                    current_slot = (current_slot + 1) % len(expanded_slots)
+                                    slot_step_idx = 0
                             else:
                                 dodges += 1
                                 lockout_until = now + self.preset.dodge_lockout_sec
@@ -226,18 +300,83 @@ class CombatEngine:
                     self._pace_sleep(now)
                     continue
 
-                # 優先級 5.5：排隊中的長按重擊（開場雙重擊／切人進場必先長按重擊或變身）
-                if pending_hold_attacks > 0:
-                    self.input_backend.release_all()
-                    self.input_backend.click_mouse("left", duration_sec=self.preset.hold_attack_sec)
-                    pending_hold_attacks -= 1
-                    basic_since_hold = 0
-                    attacks += 1
-                    lockout_until = self.clock() + self.preset.hold_attack_lockout_sec
+                # 優先級 5.2：若設定了分角色連招序列（slot_rotations），依目前場上角色執行專屬步驟
+                if expanded_slots:
+                    if now - last_lock_on_time >= self.preset.lock_on_interval_sec:
+                        self.input_backend.click_mouse("middle")
+                        last_lock_on_time = now
+
+                    routine = expanded_slots[current_slot]
+                    step = routine[slot_step_idx]
+                    slot_step_idx = (slot_step_idx + 1) % len(routine)
+
+                    if step == "switch":
+                        self.input_backend.release_all()
+                        self.input_backend.press_key(self.preset.switch_key)
+                        switches += 1
+                        current_slot = (current_slot + 1) % len(expanded_slots)
+                        slot_step_idx = 0
+                        last_switch_time = self.clock()
+                        lockout_until = last_switch_time + 0.25
+                    elif step == "ult":
+                        if now - last_ult_time >= self.preset.ultimate_interval_sec:
+                            self.input_backend.press_key("q")
+                            ultimates += 1
+                            last_ult_time = self.clock()
+                            lockout_until = last_ult_time + self.preset.ultimate_lockout_sec
+                    elif step == "ex" or step.startswith("ex:"):
+                        dur = float(step.split(":", 1)[1]) if ":" in step else self.preset.ex_hold_sec
+                        self.input_backend.press_key("e", duration_sec=dur)
+                        ex_specials += 1
+                        last_ex_time = self.clock()
+                        lockout_until = last_ex_time + self.preset.ex_lockout_sec
+                    elif step == "hold_a" or step.startswith("hold_a:"):
+                        dur = float(step.split(":", 1)[1]) if ":" in step else self.preset.hold_attack_sec
+                        self.input_backend.release_all()
+                        interrupt, flash_ts = self._hold_interruptible(
+                            kind="mouse",
+                            target="left",
+                            duration_sec=dur,
+                            last_flash_time=last_flash_time,
+                        )
+                        if interrupt == "aborted":
+                            x, y = self.input_backend.get_cursor_pos()
+                            status = "aborted"
+                            notes.append(f"分角色長按重擊期間觸發游標角落 failsafe（座標 {x}, {y} <= {self.failsafe_px}px）")
+                            break
+                        if interrupt in ("yellow", "red"):
+                            last_flash_time = flash_ts
+                            if interrupt == "yellow":
+                                did_parry, followup_hits = self._execute_yellow_reaction()
+                                if did_parry:
+                                    parries += 1
+                                    lockout_until = self.clock() + self.preset.parry_lockout_sec
+                                    current_slot = (current_slot + 1) % len(expanded_slots)
+                                    slot_step_idx = 0
+                                else:
+                                    dodges += 1
+                                    lockout_until = self.clock() + self.preset.dodge_lockout_sec
+                                attacks += followup_hits
+                            else:
+                                counter_hits = self._execute_red_reaction()
+                                dodges += 1
+                                attacks += counter_hits
+                                lockout_until = self.clock() + self.preset.dodge_lockout_sec
+                        else:
+                            attacks += 1
+                            lockout_until = self.clock() + self.preset.hold_attack_lockout_sec
+                    elif step.startswith("wait:"):
+                        wait_sec = max(0.0, float(step.split(":", 1)[1]))
+                        lockout_until = self.clock() + wait_sec
+                    else:
+                        # basic
+                        self.input_backend.click_mouse("left")
+                        attacks += 1
+
                     self._pace_sleep(now)
                     continue
 
-                # 優先級 6：終結技（Q）
+                # 優先級 5.5：終結技（Q，無敵幀＋時停最高優先，不被長按重擊卡死）
                 if now - last_ult_time >= self.preset.ultimate_interval_sec:
                     self.input_backend.press_key("q")
                     ultimates += 1
@@ -246,7 +385,47 @@ class CombatEngine:
                     self._pace_sleep(now)
                     continue
 
-                # 優先級 7：強化特殊技（E，支援長按進特殊狀態後立即合軸切人）
+                # 優先級 6：排隊中的長按重擊（開場雙重擊／切人進場必先長按重擊或變身，期間可被紅黃光中斷且絕不重複卡死）
+                if pending_hold_attacks > 0:
+                    self.input_backend.release_all()
+                    interrupt, flash_ts = self._hold_interruptible(
+                        kind="mouse",
+                        target="left",
+                        duration_sec=self.preset.hold_attack_sec,
+                        last_flash_time=last_flash_time,
+                    )
+                    if interrupt == "aborted":
+                        x, y = self.input_backend.get_cursor_pos()
+                        status = "aborted"
+                        notes.append(f"長按重擊期間觸發游標角落 failsafe（座標 {x}, {y} <= {self.failsafe_px}px）")
+                        break
+                    if interrupt in ("yellow", "red"):
+                        pending_hold_attacks = max(0, pending_hold_attacks - 1)
+                        last_flash_time = flash_ts
+                        if interrupt == "yellow":
+                            did_parry, followup_hits = self._execute_yellow_reaction()
+                            if did_parry:
+                                parries += 1
+                                lockout_until = self.clock() + self.preset.parry_lockout_sec
+                            else:
+                                dodges += 1
+                                lockout_until = self.clock() + self.preset.dodge_lockout_sec
+                            attacks += followup_hits
+                        else:
+                            counter_hits = self._execute_red_reaction()
+                            dodges += 1
+                            attacks += counter_hits
+                            lockout_until = self.clock() + self.preset.dodge_lockout_sec
+                        self._pace_sleep(now)
+                        continue
+                    pending_hold_attacks -= 1
+                    basic_since_hold = 0
+                    attacks += 1
+                    lockout_until = self.clock() + self.preset.hold_attack_lockout_sec
+                    self._pace_sleep(now)
+                    continue
+
+                # 優先級 7：強化特殊技（E，自帶無敵幀故不因畫面特效中斷長按，支援長按進特殊狀態後立即合軸切人）
                 if now - last_ex_time >= self.preset.ex_special_interval_sec:
                     self.input_backend.press_key("e", duration_sec=self.preset.ex_hold_sec)
                     ex_specials += 1
@@ -283,15 +462,43 @@ class CombatEngine:
                     self._pace_sleep(now)
                     continue
 
-                # 優先級 9：普攻連段與週期長按重擊（滑鼠左鍵）
+                # 優先級 9：普攻連段與週期長按重擊（滑鼠左鍵，長按期間可被紅黃光中斷）
                 if (
                     self.preset.hold_attack_every_n_attacks > 0
                     and basic_since_hold >= self.preset.hold_attack_every_n_attacks
                 ):
-                    self.input_backend.click_mouse("left", duration_sec=self.preset.hold_attack_sec)
+                    interrupt, flash_ts = self._hold_interruptible(
+                        kind="mouse",
+                        target="left",
+                        duration_sec=self.preset.hold_attack_sec,
+                        last_flash_time=last_flash_time,
+                    )
+                    if interrupt == "aborted":
+                        x, y = self.input_backend.get_cursor_pos()
+                        status = "aborted"
+                        notes.append(f"週期長按重擊期間觸發游標角落 failsafe（座標 {x}, {y} <= {self.failsafe_px}px）")
+                        break
+                    if interrupt in ("yellow", "red"):
+                        last_flash_time = flash_ts
+                        if interrupt == "yellow":
+                            did_parry, followup_hits = self._execute_yellow_reaction()
+                            if did_parry:
+                                parries += 1
+                                lockout_until = self.clock() + self.preset.parry_lockout_sec
+                            else:
+                                dodges += 1
+                                lockout_until = self.clock() + self.preset.dodge_lockout_sec
+                            attacks += followup_hits
+                        else:
+                            counter_hits = self._execute_red_reaction()
+                            dodges += 1
+                            attacks += counter_hits
+                            lockout_until = self.clock() + self.preset.dodge_lockout_sec
+                        self._pace_sleep(now)
+                        continue
                     basic_since_hold = 0
                     attacks += 1
-                    lockout_until = now + self.preset.hold_attack_lockout_sec
+                    lockout_until = self.clock() + self.preset.hold_attack_lockout_sec
                 else:
                     for _ in range(max(1, self.preset.basic_combo_hits)):
                         self.input_backend.click_mouse("left")
