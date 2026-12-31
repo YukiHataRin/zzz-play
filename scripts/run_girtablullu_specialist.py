@@ -128,6 +128,9 @@ def _wait_remielle_landing(
         if sig is not None:
             return sig, now
 
+        if detect_girtablullu_chain(frame).detected:
+            return "chain", now
+
         if elapsed >= min_wait:
             hud = read_remielle_squad_hud(frame.data)
             if not hud.in_cutscene:
@@ -188,6 +191,10 @@ def _hold_input_interruptible(
                 backend.release_all()
                 released = True
                 return sig, now
+            if detect_girtablullu_chain(frame).detected:
+                backend.release_all()
+                released = True
+                return "chain", now
             rem = deadline - now
             if rem <= 0.0:
                 return None, last_flash_ts
@@ -585,6 +592,8 @@ def main() -> int:
                     if sig == "aborted":
                         status = "aborted"
                         break
+                    if sig == "chain":
+                        continue
                     if sig is not None:
                         _record_flash(sig, flash_ts)
                         continue
@@ -607,6 +616,8 @@ def main() -> int:
                     if wsig == "aborted":
                         status = "aborted"
                         break
+                    if wsig == "chain":
+                        continue
                     if wsig is not None:
                         _record_flash(wsig, wts)
                         continue
@@ -713,6 +724,8 @@ def main() -> int:
                     if sig == "aborted":
                         status = "aborted"
                         break
+                    if sig == "chain":
+                        continue
                     if sig is not None:
                         _record_flash(sig, flash_ts)
                         continue
@@ -872,6 +885,8 @@ def main() -> int:
                     if sig == "aborted":
                         status = "aborted"
                         break
+                    if sig == "chain":
+                        continue
                     if sig is not None:
                         _record_flash(sig, flash_ts)
                         continue

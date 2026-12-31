@@ -1,0 +1,167 @@
+# Jane Doe — Lv.60 Physical Anomaly / Assault & Disorder Driver Specification
+# Calibrated to src/zzz_sim/agents/jane.py (v2)
+
+archetype: jane_doe
+agent_id: jane
+display_name: "Jane Doe"
+
+stats:
+  atk: 2850.0
+  crit_rate: 0.18
+  crit_dmg: 0.65
+  dmg_bonus: 0.62
+  pen_ratio: 0.0
+  flat_pen: 0.0
+  def_shred: 0.10
+  res_pen: 0.0
+  anomaly_mastery: 205.0
+  anomaly_proficiency: 500.0
+  impact: 104.0
+  energy_regen: 1.2
+  energy_gen_rate: 1.0
+  element: physical
+  anomaly_can_crit: true
+  anomaly_crit_rate: 0.80
+  anomaly_crit_dmg: 0.50
+
+params:
+  ex_cost: 40.0
+  passion_duration: 12.0
+  niyong_duration: 10.0
+  anomaly_threshold: 100.0
+  orb_grant_icd: 15.0
+
+initial_state:
+  energy: 60.0
+  max_energy: 120.0
+  decibel: 0.0
+  max_decibel: 3000.0
+
+skills:
+  basic:
+    name: jane_basic
+    mv: 0.95
+    daze_mv: 0.50
+    anomaly_buildup: 125.0
+    element: physical
+    energy_cost: 0.0
+    energy_gen: 0.65
+    decibel_gen: 22.0
+    duration_s: 0.38
+    cutscene_s: 0.0
+    is_heavy: false
+    iframes: false
+    shred_kind: basic
+    triggers_quick_assist: false
+
+  ex:
+    name: jane_ex
+    mv: 2.40
+    daze_mv: 2.40
+    anomaly_buildup: 320.0
+    element: physical
+    energy_cost: 40.0
+    energy_gen: 0.0
+    decibel_gen: 85.0
+    duration_s: 0.55
+    cutscene_s: 0.0
+    is_heavy: false
+    iframes: false
+    shred_kind: ex
+    triggers_quick_assist: false
+
+  heavy:
+    name: jane_salchow
+    mv: 4.00
+    daze_mv: 3.10
+    anomaly_buildup: 440.0
+    element: physical
+    energy_cost: 0.0
+    energy_gen: 0.0
+    decibel_gen: 90.0
+    duration_s: 1.10
+    cutscene_s: 0.0
+    is_heavy: true
+    iframes: false
+    shred_kind: heavy
+    triggers_quick_assist: false
+
+  ult:
+    name: jane_ult
+    mv: 14.0
+    daze_mv: 6.00
+    anomaly_buildup: 750.0
+    element: physical
+    energy_cost: 0.0
+    energy_gen: 0.0
+    decibel_gen: 0.0
+    duration_s: 2.60
+    cutscene_s: 2.60
+    is_heavy: true
+    iframes: true
+    shred_kind: ult
+    triggers_quick_assist: false
+
+  chain_attack:
+    name: jane_chain
+    mv: 3.50
+    daze_mv: 2.00
+    anomaly_buildup: 180.0
+    element: physical
+    energy_cost: 0.0
+    energy_gen: 0.0
+    decibel_gen: 95.0
+    duration_s: 2.60
+    cutscene_s: 0.30
+    is_heavy: true
+    iframes: false
+    shred_kind: chain
+    triggers_quick_assist: false
+
+  assist_followup:
+    name: jane_assist_followup
+    mv: 9.20
+    daze_mv: 4.60
+    anomaly_buildup: 460.0
+    element: physical
+    energy_cost: 0.0
+    energy_gen: 0.0
+    decibel_gen: 45.0
+    duration_s: 0.55
+    cutscene_s: 0.0
+    is_heavy: true
+    iframes: true
+    shred_kind: assist_followup
+    triggers_quick_assist: false
+
+  dodge_counter:
+    name: jane_dodge_counter
+    mv: 6.40
+    daze_mv: 2.40
+    anomaly_buildup: 330.0
+    element: physical
+    energy_cost: 0.0
+    energy_gen: 0.0
+    decibel_gen: 20.0
+    duration_s: 0.35
+    cutscene_s: 0.0
+    is_heavy: true
+    iframes: true
+    shred_kind: dodge_counter
+    triggers_quick_assist: false
+
+  quick_assist:
+    name: jane_quick_assist
+    mv: 4.50
+    daze_mv: 1.40
+    anomaly_buildup: 220.0
+    element: physical
+    energy_cost: 0.0
+    energy_gen: 0.0
+    decibel_gen: 25.0
+    duration_s: 0.25
+    cutscene_s: 0.0
+    is_heavy: false
+    iframes: false
+    shred_kind: basic
+    triggers_quick_assist: false

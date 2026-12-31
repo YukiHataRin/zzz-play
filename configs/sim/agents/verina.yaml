@@ -1,0 +1,167 @@
+# Verina — Lv.60 Electric Support / Wide Vortex & Disorder Enabler Specification
+# Calibrated to src/zzz_sim/agents/verina.py (v2)
+
+archetype: verina
+agent_id: verina
+display_name: "Verina"
+
+stats:
+  atk: 2250.0
+  crit_rate: 0.45
+  crit_dmg: 1.00
+  dmg_bonus: 0.42
+  pen_ratio: 0.0
+  flat_pen: 0.0
+  def_shred: 0.0
+  res_pen: 0.0
+  anomaly_mastery: 130.0
+  anomaly_proficiency: 230.0
+  impact: 142.0
+  energy_regen: 1.6
+  energy_gen_rate: 1.0
+  element: electric
+  anomaly_can_crit: false
+  anomaly_crit_rate: 0.0
+  anomaly_crit_dmg: 0.50
+
+params:
+  ex_energy_cost: 40.0
+  ex_wind_cost: 90.0
+  vortex_duration: 14.0
+
+initial_state:
+  energy: 65.0
+  max_energy: 120.0
+  decibel: 0.0
+  max_decibel: 3000.0
+  wind_hua: 100.0
+  max_wind_hua: 120.0
+
+skills:
+  basic:
+    name: verina_basic
+    mv: 0.12
+    daze_mv: 0.80
+    anomaly_buildup: 18.0
+    element: electric
+    energy_cost: 0.0
+    energy_gen: 2.2
+    decibel_gen: 14.0
+    duration_s: 0.40
+    cutscene_s: 0.0
+    is_heavy: false
+    iframes: false
+    shred_kind: basic
+    triggers_quick_assist: false
+
+  ex:
+    name: verina_ex_vortex
+    mv: 0.80
+    daze_mv: 3.80
+    anomaly_buildup: 140.0
+    element: electric
+    energy_cost: 40.0
+    energy_gen: 0.0
+    decibel_gen: 55.0
+    duration_s: 1.10
+    cutscene_s: 0.0
+    is_heavy: false
+    iframes: false
+    shred_kind: ex
+    triggers_quick_assist: true
+
+  vortex_tick:
+    name: verina_vortex_tick
+    mv: 0.14
+    daze_mv: 0.35
+    anomaly_buildup: 20.0
+    element: electric
+    energy_cost: 0.0
+    energy_gen: 0.0
+    decibel_gen: 4.5
+    duration_s: 0.0
+    cutscene_s: 0.0
+    is_heavy: false
+    iframes: false
+    shred_kind: basic
+    triggers_quick_assist: false
+
+  ult:
+    name: verina_ult
+    mv: 3.0
+    daze_mv: 8.20
+    anomaly_buildup: 260.0
+    element: electric
+    energy_cost: 0.0
+    energy_gen: 0.0
+    decibel_gen: 0.0
+    duration_s: 2.80
+    cutscene_s: 2.80
+    is_heavy: true
+    iframes: true
+    shred_kind: ult
+    triggers_quick_assist: false
+
+  chain_attack:
+    name: verina_chain
+    mv: 2.00
+    daze_mv: 3.00
+    anomaly_buildup: 120.0
+    element: electric
+    energy_cost: 0.0
+    energy_gen: 0.0
+    decibel_gen: 85.0
+    duration_s: 2.80
+    cutscene_s: 0.30
+    is_heavy: true
+    iframes: false
+    shred_kind: chain
+    triggers_quick_assist: false
+
+  assist_followup:
+    name: verina_assist_followup
+    mv: 7.20
+    daze_mv: 5.80
+    anomaly_buildup: 280.0
+    element: electric
+    energy_cost: 0.0
+    energy_gen: 0.0
+    decibel_gen: 40.0
+    duration_s: 0.55
+    cutscene_s: 0.0
+    is_heavy: true
+    iframes: true
+    shred_kind: assist_followup
+    triggers_quick_assist: false
+
+  dodge_counter:
+    name: verina_dodge_counter
+    mv: 4.30
+    daze_mv: 2.80
+    anomaly_buildup: 170.0
+    element: electric
+    energy_cost: 0.0
+    energy_gen: 0.0
+    decibel_gen: 20.0
+    duration_s: 0.35
+    cutscene_s: 0.0
+    is_heavy: true
+    iframes: true
+    shred_kind: dodge_counter
+    triggers_quick_assist: false
+
+  quick_assist:
+    name: verina_quick_assist
+    mv: 3.00
+    daze_mv: 1.80
+    anomaly_buildup: 110.0
+    element: electric
+    energy_cost: 0.0
+    energy_gen: 0.0
+    decibel_gen: 25.0
+    duration_s: 0.25
+    cutscene_s: 0.0
+    is_heavy: false
+    iframes: false
+    shred_kind: basic
+    triggers_quick_assist: false

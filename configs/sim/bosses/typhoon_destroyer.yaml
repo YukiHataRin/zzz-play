@@ -1,0 +1,61 @@
+# Deadly Assault Boss #2: Typhoon Destroyer (High-DEF Mechanical / Electric-Weak)
+# Calibrated to src/zzz_sim/bosses/typhoon_destroyer.py (v2)
+
+config:
+  boss_id: typhoon_destroyer
+  display_name: "Typhoon Destroyer (Deadly Assault)"
+  base_def: 1100.0
+  daze_max: 20000.0
+  stun_duration_s: 13.0
+  stun_mult: 1.70
+  elem_res:
+    physical: 0.0
+    ether: 0.0
+    fire: 0.20
+    electric: -0.20
+    ice: 0.0
+  anom_thresh_mult: 1.05
+  total_60k_hp: 96000000.0
+  fight_duration_s: 180.0
+  op_score_cap: 5000.0
+  first_flash_s: 7.5
+  flash_ifi_mean: 6.0
+  red_flash_prob: 0.50
+
+modules:
+  # Opening spawn invulnerability window
+  - type: spawn_invuln
+    duration_s: 2.0
+    jitter_s: 0.3
+
+  # Periodic 3-hit Yellow parry string (no X-finisher, 25% completion Daze)
+  - type: multi_parry_string
+    mode: periodic
+    delay_or_interval_s: 28.0
+    parry_count: 3
+    has_x_finisher: false
+    gap_s: 1.4
+    assist_cost: 1
+    op_per_parry: 500.0
+    x_op: 0.0
+    x_shred: 0.0
+    completion_daze_frac: 0.25
+    op_first_only: false
+
+  # Timed DPS checks triggering Impairment (+25% vulnerability, +22% Daze, +1000 Op)
+  - type: impairment_check
+    trigger_times: [32.0, 92.0, 140.0]
+    threshold_dmg: 2700000.0
+    window_s: 14.0
+    impair_vuln_bonus: 0.25
+    impair_op: 1000.0
+    impair_daze_frac: 0.22
+
+  # Escalating stack aura cleared on Anomaly/Disorder procs (+300 Op)
+  - type: stack_aura
+    tick_s: 7.0
+    max_stacks: 5
+    reset_on: anomaly
+    dmg_taken_per_stack: -0.04
+    anomaly_mult_per_stack: 0.06
+    op_on_reset: 300.0

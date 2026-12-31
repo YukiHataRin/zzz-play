@@ -1,0 +1,219 @@
+# Remielle (M6) — Lv.60 Ether Voidflare Orb Carry & Off-Field Flight Specification
+# Calibrated to src/zzz_sim/agents/remielle.py (v2)
+
+archetype: remielle_m6
+agent_id: remielle
+display_name: "Remielle (M6)"
+
+stats:
+  atk: 3150.0
+  crit_rate: 0.72
+  crit_dmg: 1.60
+  dmg_bonus: 0.68
+  pen_ratio: 0.16
+  flat_pen: 0.0
+  def_shred: 0.15
+  res_pen: 0.12
+  anomaly_mastery: 115.0
+  anomaly_proficiency: 190.0
+  impact: 112.0
+  energy_regen: 1.4
+  energy_gen_rate: 1.0
+  element: ether
+  anomaly_can_crit: false
+  anomaly_crit_rate: 0.0
+  anomaly_crit_dmg: 0.50
+
+params:
+  ex_cost: 40.0
+  fly_fuhui_req: 115.0
+  flight_duration: 19.0
+  flight_block_duration: 15.0
+  fuhui_offfield_regen: 5.6
+  fuhui_assault_bonus: 9.0
+
+initial_state:
+  energy: 70.0
+  max_energy: 120.0
+  decibel: 0.0
+  max_decibel: 3000.0
+  orbs: 3
+  fuhui: 120.0
+  max_fuhui: 120.0
+
+skills:
+  basic:
+    name: remielle_basic
+    mv: 0.15
+    daze_mv: 0.65
+    anomaly_buildup: 15.0
+    element: ether
+    energy_cost: 0.0
+    energy_gen: 1.4
+    decibel_gen: 22.0
+    duration_s: 0.40
+    cutscene_s: 0.0
+    is_heavy: false
+    iframes: false
+    shred_kind: basic
+    triggers_quick_assist: false
+
+  ex:
+    name: remielle_ex
+    mv: 2.00
+    daze_mv: 2.60
+    anomaly_buildup: 100.0
+    element: ether
+    energy_cost: 40.0
+    energy_gen: 0.0
+    decibel_gen: 75.0
+    duration_s: 0.60
+    cutscene_s: 0.0
+    is_heavy: false
+    iframes: false
+    shred_kind: ex
+    triggers_quick_assist: false
+
+  heavy_1:
+    name: remielle_heavy_1
+    mv: 5.0
+    daze_mv: 2.40
+    anomaly_buildup: 140.0
+    element: ether
+    energy_cost: 0.0
+    energy_gen: 0.0
+    decibel_gen: 72.0
+    duration_s: 1.50
+    cutscene_s: 0.0
+    is_heavy: true
+    iframes: false
+    shred_kind: heavy
+    triggers_quick_assist: false
+
+  heavy_2:
+    name: remielle_jinghong
+    mv: 195.0
+    daze_mv: 4.60
+    anomaly_buildup: 340.0
+    element: ether
+    energy_cost: 0.0
+    energy_gen: 0.0
+    decibel_gen: 105.0
+    duration_s: 2.80
+    cutscene_s: 0.0
+    is_heavy: true
+    iframes: false
+    shred_kind: heavy
+    triggers_quick_assist: false
+
+  fly_windup:
+    name: remielle_fly_windup
+    mv: 1.20
+    daze_mv: 1.60
+    anomaly_buildup: 55.0
+    element: ether
+    energy_cost: 20.0
+    energy_gen: 0.0
+    decibel_gen: 52.0
+    duration_s: 1.60
+    cutscene_s: 0.0
+    is_heavy: false
+    iframes: true
+    shred_kind: ex
+    triggers_quick_assist: false
+
+  flight_tick:
+    name: remielle_flight_tick
+    mv: 1.00
+    daze_mv: 0.30
+    anomaly_buildup: 32.0
+    element: ether
+    energy_cost: 0.0
+    energy_gen: 0.0
+    decibel_gen: 10.0
+    duration_s: 0.0
+    cutscene_s: 0.0
+    is_heavy: false
+    iframes: false
+    shred_kind: basic
+    triggers_quick_assist: false
+
+  ult:
+    name: remielle_ult
+    mv: 45.0
+    daze_mv: 6.80
+    anomaly_buildup: 380.0
+    element: ether
+    energy_cost: 0.0
+    energy_gen: 0.0
+    decibel_gen: 0.0
+    duration_s: 2.80
+    cutscene_s: 2.80
+    is_heavy: true
+    iframes: true
+    shred_kind: ult
+    triggers_quick_assist: false
+
+  chain_attack:
+    name: remielle_chain
+    mv: 88.0
+    daze_mv: 3.20
+    anomaly_buildup: 320.0
+    element: ether
+    energy_cost: 0.0
+    energy_gen: 0.0
+    decibel_gen: 160.0
+    duration_s: 1.90
+    cutscene_s: 0.90
+    is_heavy: true
+    iframes: false
+    shred_kind: chain
+    triggers_quick_assist: false
+
+  assist_followup:
+    name: remielle_assist_followup
+    mv: 9.20
+    daze_mv: 4.40
+    anomaly_buildup: 185.0
+    element: ether
+    energy_cost: 0.0
+    energy_gen: 0.0
+    decibel_gen: 40.0
+    duration_s: 0.55
+    cutscene_s: 0.0
+    is_heavy: true
+    iframes: true
+    shred_kind: assist_followup
+    triggers_quick_assist: false
+
+  dodge_counter:
+    name: remielle_dodge_counter
+    mv: 5.60
+    daze_mv: 2.20
+    anomaly_buildup: 125.0
+    element: ether
+    energy_cost: 0.0
+    energy_gen: 0.0
+    decibel_gen: 20.0
+    duration_s: 0.35
+    cutscene_s: 0.0
+    is_heavy: true
+    iframes: true
+    shred_kind: dodge_counter
+    triggers_quick_assist: false
+
+  quick_assist:
+    name: remielle_quick_assist
+    mv: 4.20
+    daze_mv: 1.50
+    anomaly_buildup: 90.0
+    element: ether
+    energy_cost: 0.0
+    energy_gen: 0.0
+    decibel_gen: 25.0
+    duration_s: 0.25
+    cutscene_s: 0.0
+    is_heavy: false
+    iframes: false
+    shred_kind: basic
+    triggers_quick_assist: false

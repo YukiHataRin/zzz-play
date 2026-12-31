@@ -10,8 +10,9 @@ __pycache__/
 .pytest_cache/
 *.py[cod]
 
-# 日誌檔
+# 日誌檔與本地實驗輸出
 *.log
+scratch/
 
 # 作業系統暫存檔
 .DS_Store

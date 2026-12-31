@@ -1,0 +1,39 @@
+# Action-Masked PPO Training & Evaluation Config for Universal ZZZ Combat Simulator v2
+# Usage: python scripts/train_sim_ppo.py --config configs/sim/train_ppo.yaml
+
+boss_yaml: configs/sim/bosses/girtablullu.yaml
+squad_yamls:
+  - configs/sim/agents/remielle_m6.yaml
+  - configs/sim/agents/jane_doe.yaml
+  - configs/sim/agents/verina.yaml
+domain_randomization: true
+
+out_model_path: models/girtablullu_ppo_best.npz
+results_json: scratch/ppo_training_results.json
+
+ppo:
+  total_decision_steps: 650000
+  num_envs: 8
+  steps_per_env: 512
+  minibatch_size: 256
+  update_epochs: 6
+  gamma: 0.995
+  gae_lambda: 0.95
+  lr_start: 0.0003
+  lr_end: 0.00003
+  ent_start: 0.018
+  ent_end: 0.002
+  clip_coef: 0.2
+  vf_coef: 0.5
+  max_grad_norm: 0.5
+  eval_interval_steps: 65000
+  val_seeds_start: 500
+  val_seeds_count: 20
+  seed: 42
+  device: cpu
+  hidden_dim: 128
+
+eval:
+  test_seeds_start: 1000
+  test_seeds_count: 50
+  benchmark_calls: 10000
